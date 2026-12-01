@@ -883,21 +883,28 @@ class InterpolatePresnModel:
     def __lowpass_filter_bfield(self):
         if not self.has_bfield:
             return
-        r = self.radius[:, 1]
+        r = self.radius[:, 2]
         dlnr = np.log(r[1] / r[0])
         if not hasattr(self, "lambda_cut") or self.lambda_cut is None:
             lcut = 8
+        else:
+            lcut = self.lambda_cut
         e1 = self.thermo_interp[:, -1] ** 2 * r**3
         e2 = self.thermo_interp[:, -2] ** 2 * r**3
         if self.gauss_conv:
             e1 = gaussian_filter(e1, 0.187 * lcut / dlnr, mode="reflect")
             e2 = gaussian_filter(e2, 0.187 * lcut / dlnr, mode="reflect")
+            ot_str = f"a gaussian filter with a standard deviation of {0.187 * lcut / dlnr:.2f}"
+
         else:
             b, a = butter(4, 2 * dlnr / lcut)
             e1 = filtfilt(b, a, e1, padtype="even")
             e2 = filtfilt(b, a, e2, padtype="even")
+            ot_str = f"a butterworth filder of fourth order with a window of {2 * dlnr / lcut:.2f}"
+        print(f"Magnetic field convolved with {ot_str}")
         self.thermo_interp[:, -1] = np.sqrt(np.maximum(e1, 0) / r**3)
         self.thermo_interp[:, -2] = np.sqrt(np.maximum(e2, 0) / r**3)
+        self.comment += f"Magnetic field convolved with {ot_str}"
 
     def __convolve_model(self):
         """
